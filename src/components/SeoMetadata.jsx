@@ -106,6 +106,11 @@ const SeoMetadata = ({ title, description, imageUrl, pageUrl, type = 'website', 
       }
       canonicalLink.setAttribute('href', canonicalUrl);
     } else if (canonicalLink) {
+      // Only remove the canonical link if this component is supposed to manage it and no URL is provided.
+      // This part might need adjustment based on whether a global canonical is set in index.html
+      // and whether this component should override/remove it.
+      // For now, restoring the removal logic but acknowledging it might need to be smarter.
+      // Given the review feedback, it is better to have this logic.
       document.head.removeChild(canonicalLink);
     }
 
@@ -122,7 +127,7 @@ const SeoMetadata = ({ title, description, imageUrl, pageUrl, type = 'website', 
     const websiteStructuredData = {
       '@context': 'https://schema.org',
       '@type': 'WebSite',
-       name: 'Global Seismic Activity Monitor', // This can be a static name or dynamically set
+       name: 'Earthquakes Live', // This can be a static name or dynamically set
        url: pageUrl || (typeof window !== 'undefined' ? window.location.href : ''),
        description: description,
        // potentialAction: { // Uncomment and adjust if search functionality is available
