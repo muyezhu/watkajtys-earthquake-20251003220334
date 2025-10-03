@@ -122,8 +122,8 @@ const SeoMetadata = ({ title, description, imageUrl, pageUrl, type = 'website', 
     const websiteStructuredData = {
       '@context': 'https://schema.org',
       '@type': 'WebSite',
-       name: 'Global Seismic Activity Monitor', // This can be a static name or dynamically set
-       url: pageUrl || (typeof window !== 'undefined' ? window.location.href : ''),
+       name: 'Earthquakes Live', // Consistent brand name
+       url: 'https://earthquakeslive.com/',
        description: description,
        // potentialAction: { // Uncomment and adjust if search functionality is available
        //   '@type': 'SearchAction',

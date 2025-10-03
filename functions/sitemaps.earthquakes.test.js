@@ -63,8 +63,9 @@ describe('Earthquake Sitemap Handler', () => {
         expect(response.headers.get('Content-Type')).toContain('application/xml');
         const text = await response.text();
         expect(text).toContain('<urlset');
-        // Check for data from the default MSW handler
-        expect(text).toContain(encodeURIComponent("default_msw_event_detail_url_1"));
+        // Check for our new URL format
+        expect(text).toContain('https://earthquakeslive.com/quake/m');
+        expect(text).toContain('msw_ev1');
     });
 
     it('/sitemap-earthquakes.xml should handle fetch error', async () => {
@@ -129,9 +130,12 @@ describe('Earthquake Sitemap Handler', () => {
 
       expect(response.status).toBe(200);
       expect(response.headers.get('Content-Type')).toContain('application/xml');
-      expect(text).toContain('<loc>event_detail_url_valid</loc>');
+      // Should generate URLs for all features with valid data
+      expect(text).toContain('https://earthquakeslive.com/quake/m3.0-test-place-valid-ev_valid');
+      expect(text).toContain('https://earthquakeslive.com/quake/m2.5-test-place-missing-detail-ev_missing_detail');
+      expect(text).toContain('https://earthquakeslive.com/quake/m2.8-test-place-undefined-detail-ev_undefined_detail');
       const locCount = (text.match(/<loc>/g) || []).length;
-      expect(locCount).toBe(1);
+      expect(locCount).toBe(3);
     });
 
     it('/sitemap-earthquakes.xml should skip features with missing or invalid properties.updated', async () => {
@@ -153,8 +157,10 @@ describe('Earthquake Sitemap Handler', () => {
 
       expect(response.status).toBe(200);
       expect(response.headers.get('Content-Type')).toContain('application/xml');
-      expect(text).toContain('<loc>event_detail_url_valid_update</loc>');
+      // Should include the valid one with proper updated timestamp
+      expect(text).toContain('https://earthquakeslive.com/quake/m3.1-test-place-valid-update-ev_valid_upd');
       expect(text).toContain('<lastmod>');
+      // Should skip features without valid updated timestamp
       const urlCount = (text.match(/<url>/g) || []).length;
       expect(urlCount).toBe(1);
     });
@@ -167,6 +173,8 @@ describe('Earthquake Sitemap Handler', () => {
       const response = await onRequest(context);
       const text = await response.text();
       expect(response.status).toBe(200);
-      expect(text).toContain(encodeURIComponent("custom_msw_event_detail_url_1"));
+      // Should contain our URL format with custom feed data
+      expect(text).toContain('https://earthquakeslive.com/quake/m');
+      expect(text).toContain('msw_custom_ev1');
     });
 });

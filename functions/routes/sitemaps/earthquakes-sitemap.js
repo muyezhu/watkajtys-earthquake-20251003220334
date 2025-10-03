@@ -33,10 +33,19 @@ export async function handleEarthquakesSitemap(context) {
 
     let xml = `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">`;
     for (const feature of data.features) {
-      const locUrl = feature.properties && feature.properties.detail; // 'detail' field often contains the event page URL
-      const lastmodTimestamp = feature.properties && feature.properties.updated;
-
-      if (locUrl && typeof lastmodTimestamp === 'number') {
+      const props = feature.properties;
+      const lastmodTimestamp = props && props.updated;
+      
+      if (props && props.place && feature.id && typeof lastmodTimestamp === 'number') {
+        // Generate our own URL format: /quake/m[magnitude]-[location-slug]-[usgs-id]
+        const mag = typeof props.mag === 'number' ? props.mag.toFixed(1) : 'unknown';
+        const place = props.place || 'Unknown Location';
+        const locationSlug = place.toLowerCase()
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/^-+|-+$/g, '')
+          .substring(0, 50);
+        
+        const locUrl = `https://earthquakeslive.com/quake/m${mag}-${locationSlug}-${feature.id}`;
         const lastmod = new Date(lastmodTimestamp).toISOString();
         xml += `<url><loc>${escapeXml(locUrl)}</loc><lastmod>${lastmod}</lastmod></url>`;
       }
