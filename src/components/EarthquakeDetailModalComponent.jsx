@@ -116,14 +116,40 @@ const EarthquakeDetailModalComponent = () => {
         const descriptionTime = time ? new Date(time).toLocaleTimeString('en-US', {hour: '2-digit', minute: '2-digit', timeZone: 'UTC'}) : 'Time Unknown';
         const pageDescription = `Detailed report of the M ${mag} earthquake that struck near ${place} on ${titleDate} at ${descriptionTime} (UTC). Magnitude: ${mag}, Depth: ${depth} km. Location: ${latitude?.toFixed(2)}, ${longitude?.toFixed(2)}. Stay updated with Earthquakes Live.`;
 
-        const pageKeywords = `earthquake, seismic event, M ${mag}, ${place ? place.split(', ').join(', ') : ''}, earthquake details, usgs event, ${usgsEventId}`;
+        const isoEventDate = time ? new Date(time).toISOString() : undefined;
+        const pageKeywords = [
+            'earthquake',
+            'seismic event',
+            `m ${mag}`,
+            place ? place.split(', ').join(', ') : '',
+            'earthquake details',
+            'usgs event',
+            usgsEventId,
+            titleDate,
+            isoEventDate ? isoEventDate.split('T')[0] : null,
+        ]
+            .filter(Boolean)
+            .join(', ');
         // canonicalPageUrl uses detailUrlParam (which is params['*']) directly as per requirements.
         const canonicalPageUrl = `https://earthquakeslive.com/quake/${detailUrlParam}`;
+
+        const placeParts = typeof place === 'string' ? place.split(',').map(part => part.trim()).filter(Boolean) : [];
+        let locationAddress;
+        if (placeParts.length) {
+            locationAddress = { '@type': 'PostalAddress' };
+            locationAddress.addressLocality = placeParts[0];
+            if (placeParts.length > 2) {
+                locationAddress.addressRegion = placeParts.slice(1, -1).join(', ');
+            }
+            if (placeParts.length > 1) {
+                locationAddress.addressCountry = placeParts[placeParts.length - 1];
+            }
+        }
 
         const eventLocation = {
             '@type': 'Place',
             name: place,
-            address: place, // Using place directly for address
+            ...(locationAddress ? { address: locationAddress } : {}),
         };
 
         if (typeof latitude === 'number' && typeof longitude === 'number') {
@@ -142,21 +168,29 @@ const EarthquakeDetailModalComponent = () => {
             description: pageDescription,
             startDate: time ? new Date(time).toISOString() : undefined,
             endDate: time ? new Date(time).toISOString() : undefined, // Added endDate
-            eventAttendanceMode: 'https://schema.org/OnlineEvent', // Added eventAttendanceMode
+            eventAttendanceMode: 'https://schema.org/OnlineEventAttendanceMode', // Added eventAttendanceMode
             eventStatus: 'https://schema.org/EventScheduled', // Added eventStatus
             location: eventLocation,
-            image: shakemapIntensityImageUrl || 'https://earthquakeslive.com/placeholder-image.jpg', // Added default image
+            image: shakemapIntensityImageUrl || 'https://earthquakeslive.com/social-default-earthquake.png', // Added default image
             keywords: pageKeywords.toLowerCase(),
             url: canonicalPageUrl,
             identifier: usgsEventId, // Using the actual USGS Event ID
             ...(usgsEventPageUrl && { sameAs: usgsEventPageUrl }), // Link to authoritative USGS event page
             performer: {
                 '@type': 'Organization',
-                name: 'USGS' // Generic performer
+                name: 'United States Geological Survey (USGS)' // Generic performer
             },
             organizer: {
                 '@type': 'Organization',
-                name: 'USGS' // Generic organizer
+                name: 'United States Geological Survey (USGS)' // Generic organizer
+            },
+            offers: {
+                '@type': 'Offer',
+                price: 0,
+                priceCurrency: 'USD',
+                availability: 'https://schema.org/InStock',
+                url: canonicalPageUrl,
+                validFrom: time ? new Date(time).toISOString() : undefined,
             }
             // subjectOf is not typically used on Event itself, but on the WebPage about the event.
             // However, canonicalUrl serves a similar purpose for the event's own page.

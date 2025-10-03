@@ -143,8 +143,27 @@ describe('EarthquakeDetailModalComponent SEO', () => {
     const expectedPageTitle = `M ${props.mag} Earthquake - ${props.place} - ${titleDate} | Earthquakes Live`;
     const descriptionTime = new Date(props.time).toLocaleTimeString('en-US', {hour: '2-digit', minute: '2-digit', timeZone: 'UTC'});
     const expectedDescription = `Detailed report of the M ${props.mag} earthquake that struck near ${props.place} on ${titleDate} at ${descriptionTime} (UTC). Magnitude: ${props.mag}, Depth: ${geom.coordinates[2]} km. Location: ${geom.coordinates[1]?.toFixed(2)}, ${geom.coordinates[0]?.toFixed(2)}. Stay updated with Earthquakes Live.`;
-    const expectedKeywords = `earthquake, seismic event, M ${props.mag}, ${props.place.split(', ').join(', ')}, earthquake details, usgs event, ${usgsEventId}`;
+    const isoEventDate = new Date(props.time).toISOString();
+    const expectedKeywords = [
+      'earthquake',
+      'seismic event',
+      `m ${props.mag}`,
+      props.place.split(', ').join(', '),
+      'earthquake details',
+      'usgs event',
+      usgsEventId,
+      titleDate,
+      isoEventDate.split('T')[0],
+    ].join(', ');
     const expectedCanonicalUrl = `https://earthquakeslive.com/quake/${encodeURIComponent('test-detail-url')}`;
+
+    const placeParts = props.place.split(',').map(part => part.trim()).filter(Boolean);
+    const expectedAddress = {
+      '@type': 'PostalAddress',
+      addressLocality: placeParts[0],
+      ...(placeParts.length > 2 ? { addressRegion: placeParts.slice(1, -1).join(', ') } : {}),
+      ...(placeParts.length > 1 ? { addressCountry: placeParts[placeParts.length - 1] } : {}),
+    };
 
     expect(lastSeoCall.eventJsonLd).toEqual({
         '@context': 'https://schema.org',
@@ -153,12 +172,12 @@ describe('EarthquakeDetailModalComponent SEO', () => {
         description: expectedDescription,
         startDate: new Date(props.time).toISOString(),
         endDate: new Date(props.time).toISOString(),
-        eventAttendanceMode: 'https://schema.org/OnlineEvent',
+        eventAttendanceMode: 'https://schema.org/OnlineEventAttendanceMode',
         eventStatus: 'https://schema.org/EventScheduled',
         location: {
           '@type': 'Place',
           name: props.place,
-          address: props.place,
+          address: expectedAddress,
           geo: {
             '@type': 'GeoCoordinates',
             latitude: geom.coordinates[1],
@@ -171,8 +190,16 @@ describe('EarthquakeDetailModalComponent SEO', () => {
         url: expectedCanonicalUrl,
         identifier: usgsEventId,
         sameAs: props.detail,
-        performer: { '@type': 'Organization', name: 'USGS' },
-        organizer: { '@type': 'Organization', name: 'USGS' }
+        performer: { '@type': 'Organization', name: 'United States Geological Survey (USGS)' },
+        organizer: { '@type': 'Organization', name: 'United States Geological Survey (USGS)' },
+        offers: {
+          '@type': 'Offer',
+          price: 0,
+          priceCurrency: 'USD',
+          availability: 'https://schema.org/InStock',
+          url: expectedCanonicalUrl,
+          validFrom: new Date(props.time).toISOString(),
+        },
     });
     expect(lastSeoCall.title).toBe(expectedPageTitle);
     expect(lastSeoCall.description).toBe(expectedDescription);
@@ -212,7 +239,7 @@ describe('EarthquakeDetailModalComponent SEO', () => {
             }
         }),
         identifier: usgsEventIdMinimal,
-        image: 'https://earthquakeslive.com/placeholder-image.jpg',
+        image: 'https://earthquakeslive.com/social-default-earthquake.png',
       })
     );
     expect(lastSeoCall.eventJsonLd.sameAs).toBeUndefined();
