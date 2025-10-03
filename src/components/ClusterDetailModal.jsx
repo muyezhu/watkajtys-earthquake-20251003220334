@@ -183,8 +183,9 @@ function ClusterDetailModal({ cluster, onClose, formatDate, getMagnitudeColorSty
                                 }
                             };
                             const quakeTitle = `Click to view details for M ${quake.properties?.mag?.toFixed(1) || 'N/A'} - ${quake.properties?.place || 'Unknown Place'}`;
-                            // Applied to button: text-left to mimic div's default block behavior for text alignment
-                            const originalClassName = `w-full text-left p-2.5 rounded-md border ${getMagnitudeColorStyle ? getMagnitudeColorStyle(quake.properties?.mag) : 'bg-slate-700 border-slate-600'} hover:border-slate-500 transition-colors cursor-pointer focus:outline-none focus:ring-2 focus:ring-indigo-400`;
+                            // Enhanced styling with better magnitude color visibility
+                            const magnitudeStyles = getMagnitudeColorStyle ? getMagnitudeColorStyle(quake.properties?.mag) : 'bg-slate-700 border-slate-600';
+                            const originalClassName = `w-full text-left p-3 rounded-md border-2 ${magnitudeStyles} hover:brightness-110 transition-all cursor-pointer focus:outline-none focus:ring-2 focus:ring-indigo-400`;
 
                             return (
                             // The eslint-disable-next-line previously here was removed as it was unused.
@@ -197,21 +198,21 @@ function ClusterDetailModal({ cluster, onClose, formatDate, getMagnitudeColorSty
                                 // tabIndex="0" and role="button" are implicit for <button>
                                 title={quakeTitle}
                             >
-                                <div className="flex justify-between items-start mb-0.5">
-                                    <p className="text-sm font-semibold">
+                                {/* First line: Magnitude and Location on same line */}
+                                <div className="flex items-center gap-2 mb-1.5">
+                                    <span className="text-base font-bold whitespace-nowrap">
                                         M {quake.properties?.mag?.toFixed(1) || 'N/A'}
-                                    </p>
-                                    {/* Optionally, keep a more subtle indicator if a USGS link exists, or remove entirely */}
-                                    {/* For now, removing the explicit "USGS Detail ->" link from this spot */}
+                                    </span>
+                                    <span className="text-sm font-medium truncate flex-1" title={quake.properties?.place}>
+                                        {quake.properties?.place || 'Unknown place'}
+                                    </span>
                                 </div>
-                                <p className="text-xs text-slate-200 truncate" title={quake.properties?.place}>
-                                    {quake.properties?.place || 'Unknown place'}
-                                </p>
-                                <div className="text-xxs text-slate-400 mt-1 flex justify-between">
+                                {/* Second line: Time and Depth */}
+                                <div className="text-xs opacity-90 flex justify-between items-center">
                                     <span>
                                         {formatDate ? formatDate(quake.properties?.time) : new Date(quake.properties?.time).toLocaleString() || 'N/A'}
                                     </span>
-                                    <span>
+                                    <span className="text-xs">
                                         Depth: {quake.geometry?.coordinates?.[2]?.toFixed(1) || 'N/A'} km
                                     </span>
                                 </div>

@@ -30,15 +30,15 @@ export const getMagnitudeColor = (magnitude) => {
  * @returns {string} Tailwind CSS class strings.
  */
 export const getMagnitudeColorStyle = (magnitude) => {
-    if (magnitude === null || magnitude === undefined) return 'bg-slate-600 text-slate-100';
-    if (magnitude < 1.0) return 'bg-cyan-800 bg-opacity-50 text-cyan-100';
-    if (magnitude < 2.5) return 'bg-cyan-700 bg-opacity-50 text-cyan-100';
-    if (magnitude < 4.0) return 'bg-emerald-700 bg-opacity-50 text-emerald-100';
-    if (magnitude < 5.0) return 'bg-yellow-700 bg-opacity-50 text-yellow-100';
-    if (magnitude < 6.0) return 'bg-orange-700 bg-opacity-50 text-orange-100';
-    if (magnitude < 7.0) return 'bg-orange-800 bg-opacity-60 text-orange-50';
-    if (magnitude < 8.0) return 'bg-red-800 bg-opacity-60 text-red-50';
-    return 'bg-red-900 bg-opacity-70 text-red-50';
+    if (magnitude === null || magnitude === undefined) return 'bg-slate-600 border-slate-500 text-slate-100';
+    if (magnitude < 1.0) return 'bg-cyan-900 border-cyan-600 text-cyan-100';
+    if (magnitude < 2.5) return 'bg-cyan-800 border-cyan-500 text-cyan-100';
+    if (magnitude < 4.0) return 'bg-emerald-800 border-emerald-500 text-emerald-100';
+    if (magnitude < 5.0) return 'bg-yellow-800 border-yellow-500 text-yellow-100';
+    if (magnitude < 6.0) return 'bg-orange-800 border-orange-500 text-orange-100';
+    if (magnitude < 7.0) return 'bg-orange-900 border-orange-600 text-orange-50';
+    if (magnitude < 8.0) return 'bg-red-900 border-red-600 text-red-50';
+    return 'bg-red-950 border-red-700 text-red-50';
 };
 
 // Add other utility functions here as the app grows
