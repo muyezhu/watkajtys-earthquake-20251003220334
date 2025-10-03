@@ -207,8 +207,17 @@ const EarthquakeSequenceChart = React.memo(({ cluster, isLoading = false }) => {
         // otherwise, just return { linePath: null }
         return { linePath: null };
     }
-    // Sort quakes by time specifically for the line generator
-    const sortedForLine = [...originalQuakes].sort((a, b) =>
+    // Filter earthquakes with magnitude >= 1.5 for line connection
+    // This prevents microquakes from creating weird dotted line patterns
+    const significantQuakes = originalQuakes.filter(q => q.properties.mag >= 1.5);
+    
+    // If we don't have at least 2 earthquakes >= 1.5, don't draw a line
+    if (significantQuakes.length < 2) {
+        return { linePath: null };
+    }
+    
+    // Sort significant quakes by time specifically for the line generator
+    const sortedForLine = [...significantQuakes].sort((a, b) =>
         new Date(a.properties.time) - new Date(b.properties.time)
     );
     const lineGenerator = d3Line()
@@ -322,7 +331,7 @@ const EarthquakeSequenceChart = React.memo(({ cluster, isLoading = false }) => {
             Time (UTC)
           </text>
 
-          {/* Connecting Line for Quakes */}
+          {/* Connecting Line for Quakes (magnitude >= 1.5 only) */}
           {linePath && (
             <path
                 d={linePath}

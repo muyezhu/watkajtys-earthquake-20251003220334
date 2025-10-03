@@ -436,7 +436,7 @@ describe('EarthquakeSequenceChart', () => {
     describe('Connecting Line', () => {
         const linePathSelector = 'svg g path[fill="none"][stroke-dasharray="3,3"]';
 
-        test('renders a connecting line when there are multiple quakes', () => {
+        test('renders a connecting line when there are multiple quakes >= magnitude 1.5', () => {
             const { container } = render(<EarthquakeSequenceChart cluster={mockClusterData} />);
             const pathElement = container.querySelector(linePathSelector);
 
@@ -452,6 +452,63 @@ describe('EarthquakeSequenceChart', () => {
             expect(pathElement).toHaveClass('stroke-current');
             expect(pathElement).toHaveClass('text-slate-500');
             expect(pathElement).toHaveClass('opacity-75');
+        });
+
+        test('does not render a connecting line when all quakes are below magnitude 1.5', () => {
+            const microQuakeCluster = {
+                originalQuakes: [
+                    mockQuake("micro1", new Date('2023-01-01T10:00:00Z').getTime(), 0.8, "Micro Location 1"),
+                    mockQuake("micro2", new Date('2023-01-01T11:00:00Z').getTime(), 1.2, "Micro Location 2"),
+                    mockQuake("micro3", new Date('2023-01-01T12:00:00Z').getTime(), 1.4, "Micro Location 3"),
+                ]
+            };
+            const { container } = render(<EarthquakeSequenceChart cluster={microQuakeCluster} />);
+            const pathElement = container.querySelector(linePathSelector);
+            expect(pathElement).not.toBeInTheDocument();
+            
+            // But verify that the points are still rendered
+            const circles = container.querySelectorAll('svg g circle');
+            expect(circles).toHaveLength(3); // All 3 microquakes should still be plotted
+        });
+
+        test('renders a connecting line only between quakes >= magnitude 1.5 in mixed data', () => {
+            const mixedCluster = {
+                originalQuakes: [
+                    mockQuake("micro1", new Date('2023-01-01T10:00:00Z').getTime(), 0.8, "Micro Location 1"),
+                    mockQuake("sig1", new Date('2023-01-01T11:00:00Z').getTime(), 2.5, "Significant Location 1"),
+                    mockQuake("micro2", new Date('2023-01-01T12:00:00Z').getTime(), 1.3, "Micro Location 2"),
+                    mockQuake("sig2", new Date('2023-01-01T13:00:00Z').getTime(), 3.2, "Significant Location 2"),
+                    mockQuake("micro3", new Date('2023-01-01T14:00:00Z').getTime(), 1.4, "Micro Location 3"),
+                ]
+            };
+            const { container } = render(<EarthquakeSequenceChart cluster={mixedCluster} />);
+            const pathElement = container.querySelector(linePathSelector);
+            
+            // Line should exist (connecting the 2 significant quakes)
+            expect(pathElement).toBeInTheDocument();
+            
+            // All 5 quakes should still be plotted as points
+            const circles = container.querySelectorAll('svg g circle');
+            expect(circles).toHaveLength(5);
+        });
+
+        test('does not render a connecting line when there is only one quake >= magnitude 1.5', () => {
+            const oneSignificantCluster = {
+                originalQuakes: [
+                    mockQuake("micro1", new Date('2023-01-01T10:00:00Z').getTime(), 0.8, "Micro Location 1"),
+                    mockQuake("sig1", new Date('2023-01-01T11:00:00Z').getTime(), 2.5, "Significant Location 1"),
+                    mockQuake("micro2", new Date('2023-01-01T12:00:00Z').getTime(), 1.3, "Micro Location 2"),
+                ]
+            };
+            const { container } = render(<EarthquakeSequenceChart cluster={oneSignificantCluster} />);
+            const pathElement = container.querySelector(linePathSelector);
+            
+            // No line should be drawn (only 1 significant quake)
+            expect(pathElement).not.toBeInTheDocument();
+            
+            // All 3 quakes should still be plotted as points
+            const circles = container.querySelectorAll('svg g circle');
+            expect(circles).toHaveLength(3);
         });
 
         test('does not render a connecting line when there is only one quake', () => {
