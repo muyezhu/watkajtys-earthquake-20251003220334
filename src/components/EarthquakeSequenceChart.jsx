@@ -212,6 +212,7 @@ const EarthquakeSequenceChart = React.memo(({ cluster, isLoading = false }) => {
         new Date(a.properties.time) - new Date(b.properties.time)
     );
     const lineGenerator = d3Line()
+        .defined(d => d.properties.mag >= 1.5)
         .x(d => xScale(new Date(d.properties.time)))
         .y(d => yScale(d.properties.mag));
     // If sortedQuakes is needed by other parts of the component (it's not, currently), return it as well.
