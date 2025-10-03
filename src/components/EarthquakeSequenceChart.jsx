@@ -137,11 +137,11 @@ const EarthquakeSequenceChart = React.memo(({ cluster, isLoading = false }) => {
   // Axes and Gridlines
   const xAxisTicks = useMemo(() => {
     if (width <= 0 || !xScale.ticks) return [];
-    const tickCount = Math.max(2, Math.floor(width / 110)); // Adjusted for "Jan 01, 11AM" format
+    const tickCount = Math.max(2, Math.floor(width / 90)); // More ticks for clarity
     return xScale.ticks(tickCount).map(value => ({
       value,
       offset: xScale(value),
-      label: timeFormat("%b %d, %I%p")(value).replace(", 0",", ") // Compact format e.g. "Jan 01, 11AM"
+      label: [timeFormat("%b %d")(value), timeFormat("%H:%M")(value)]
     }));
   }, [xScale, width]);
 
@@ -181,10 +181,22 @@ const EarthquakeSequenceChart = React.memo(({ cluster, isLoading = false }) => {
   return (
     <div className="bg-slate-700 p-4 rounded-lg border border-slate-600 shadow-md">
       <h3 className={`text-lg font-semibold mb-4 text-center text-indigo-400`}>
-        When quakes and aftershocks occurred
+        Seismic Activity Timeline (UTC)
       </h3>
       <svg ref={svgRef} width="100%" height={chartHeight} viewBox={`0 0 ${chartRenderWidth} ${chartHeight}`}>
         <g transform={`translate(${margin.left},${margin.top})`}>
+          {/* Legend */}
+          <g transform={`translate(${width - 100}, -20)`}>
+            <g transform="translate(0, 0)" className="cursor-default">
+              <circle r={eventRadius} fillOpacity={0.7} className="fill-current text-slate-300" />
+              <text dy=".35em" dx={eventRadius + 5} className={`text-xs fill-current ${tickLabelColor}`}>Aftershock</text>
+            </g>
+            <g transform="translate(0, 20)" className="cursor-default">
+              <circle r={eventRadius} fill="none" strokeWidth={mainshockStrokeWidth} className={`stroke-current text-slate-300`} />
+              <text dy=".35em" dx={eventRadius + 5} className={`text-xs fill-current ${tickLabelColor}`}>Mainshock</text>
+            </g>
+          </g>
+
           {/* Y-Axis Gridlines */}
           {yAxisTicks.map(({ value, offset }) => (
             <line
@@ -231,23 +243,32 @@ const EarthquakeSequenceChart = React.memo(({ cluster, isLoading = false }) => {
             textAnchor="middle"
             className={`text-sm fill-current ${axisLabelColor}`}
           >
-            Mag.
+            Magnitude
           </text>
 
           {/* X-Axis */}
           <line x1={0} y1={height} x2={width} y2={height} className={gridLineColor} />
           {xAxisTicks.map(({ value, offset, label }) =>
             (offset >= 0 && offset <= width) && ( // Render only if within bounds
-            <text
-              key={`x-tick-${value.toISOString()}`}
-              x={offset}
-              y={height + 20}
-              textAnchor="middle"
-              className={`text-xs fill-current ${tickLabelColor}`}
-            >
-              {label}
-            </text>
-          ))}
+              <text
+                key={`x-tick-${value.toISOString()}`}
+                x={offset}
+                y={height + 20}
+                textAnchor="middle"
+                className={`text-xs fill-current ${tickLabelColor}`}
+              >
+                <tspan x={offset} dy="0">{label[0]}</tspan>
+                <tspan x={offset} dy="1.2em">{label[1]}</tspan>
+              </text>
+            ))}
+          <text
+            x={width / 2}
+            y={height + margin.bottom - 10}
+            textAnchor="middle"
+            className={`text-sm fill-current ${axisLabelColor}`}
+          >
+            Time (UTC)
+          </text>
 
           {/* Data Points */}
           {originalQuakes.map(quake => {
@@ -262,7 +283,7 @@ const EarthquakeSequenceChart = React.memo(({ cluster, isLoading = false }) => {
 
             // Basic check if points are outside the main plot area before rendering
             const baseRadius = radiusScale(mag);
-            const circleRadius = isMain ? baseRadius + 2 : baseRadius; // Mainshock slightly larger
+            const circleRadius = isMain ? baseRadius + 4 : baseRadius; // Mainshock significantly larger
 
             // Add a small buffer for radius for visibility at edges
             if (cx < -circleRadius || cx > width + circleRadius || cy < -circleRadius || cy > height + circleRadius) {
@@ -277,21 +298,21 @@ const EarthquakeSequenceChart = React.memo(({ cluster, isLoading = false }) => {
                   r={circleRadius}
                   fill={isMain ? 'none' : color}
                   stroke={isMain ? color : 'none'}
-                  strokeWidth={isMain ? mainshockStrokeWidth : 0}
+                  strokeWidth={isMain ? mainshockStrokeWidth + 0.5 : 0}
                   fillOpacity={isMain ? 1.0 : 0.7}
-                  strokeOpacity={isMain ? 1.0 : 0.7} // Mainshock stroke is its color, others usually no stroke
-                  className="transition-opacity duration-200 hover:opacity-100" // Hover to full opacity
+                  strokeOpacity={1.0}
+                  className="transition-opacity duration-200 hover:opacity-100"
                 >
-                  <title>{`Mag ${formatNumber(mag,1)} ${place || 'Unknown location'} - ${formatDate(time)}`}</title>
+                  <title>{`Mag ${formatNumber(mag, 1)} ${place || 'Unknown location'} - ${formatDate(time)}`}</title>
                 </circle>
                 {isMain && (
                   <text
-                    x={cx + circleRadius + 5} // Adjust label position based on new radius
-                    y={cy}
-                    alignmentBaseline="middle"
-                    className={`text-xs fill-current ${tickLabelColor}`}
+                    x={cx}
+                    y={cy - circleRadius - 8}
+                    textAnchor="middle"
+                    className={`text-sm font-bold fill-current ${tickLabelColor}`}
                   >
-                    Magnitude {formatNumber(mag,1)} earthquake
+                    {`(${formatNumber(mag, 1)})`}
                   </text>
                 )}
               </g>

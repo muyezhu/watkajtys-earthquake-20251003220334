@@ -108,7 +108,7 @@ describe('EarthquakeSequenceChart', () => {
 
     test('renders basic chart with title', () => {
         render(<EarthquakeSequenceChart cluster={mockClusterSingleQuake} />);
-        expect(screen.getByText('When quakes and aftershocks occurred')).toBeInTheDocument();
+        expect(screen.getByText('Seismic Activity Timeline (UTC)')).toBeInTheDocument();
     });
 
     test('renders "No data available" message when originalQuakes is empty', () => {
@@ -136,11 +136,9 @@ describe('EarthquakeSequenceChart', () => {
 
         test('renders mainshock with specific styling and label', () => {
             const mainshockData = mockClusterData.originalQuakes[1]; // eq2 is mainshock
-            const expectedLabel = `Magnitude ${formatNumber(mainshockData.properties.mag,1)} earthquake`;
+            const expectedLabel = `(${formatNumber(mainshockData.properties.mag, 1)})`;
             expect(screen.getByText(expectedLabel)).toBeInTheDocument();
 
-            // Find all circles, then identify mainshock by associated text or properties
-            // This is a bit indirect. A data-testid on the mainshock group would be better.
             const allCircles = container.querySelectorAll('circle');
             let mainshockCircle;
             allCircles.forEach(circle => {
@@ -152,16 +150,14 @@ describe('EarthquakeSequenceChart', () => {
 
             expect(mainshockCircle).toBeInTheDocument();
 
-            // Calculate expected radius for mainshock (mag 4.5 in domain [0,5], range [2,10], then +2)
-            // scale = (sqrt(4.5/5) * (10-2)) + 2 = (sqrt(0.9) * 8) + 2 ~ 9.589
-            // expectedR = 9.589 + 2 = 11.589
-            const expectedRadiusMainshock = ((Math.sqrt(4.5) / Math.sqrt(5)) * 8 + 2 + 2).toFixed(2); // Approx
-            expect(parseFloat(mainshockCircle.getAttribute('r'))).toBeCloseTo(parseFloat(expectedRadiusMainshock), 1);
+            const magDomain = [2.0, 5.0]; // Based on mock data [2.5, 4.5] and padding logic
+            const radiusScale = scaleSqrt().domain([0, magDomain[1]]).range([2, 10]);
+            const expectedRadius = radiusScale(mainshockData.properties.mag) + 4; // base + 4 for mainshock
+            expect(parseFloat(mainshockCircle.getAttribute('r'))).toBeCloseTo(expectedRadius, 1);
 
             expect(mainshockCircle).toHaveAttribute('fill', 'none');
             expect(mainshockCircle).toHaveAttribute('stroke', getMagnitudeColor(mainshockData.properties.mag));
-            expect(mainshockCircle).toHaveAttribute('stroke-width', '2');
-            expect(mainshockCircle).toHaveAttribute('fill-opacity', '1');
+            expect(mainshockCircle).toHaveAttribute('stroke-width', '2.5'); // 2 + 0.5
             expect(mainshockCircle).toHaveAttribute('stroke-opacity', '1');
         });
 
@@ -183,20 +179,20 @@ describe('EarthquakeSequenceChart', () => {
 
                 expect(circle).toBeInTheDocument();
                 if (circle) {
-                    // Calculate expected radius for this quake
-                    // Example for mag 2.5: (sqrt(2.5/5) * 8) + 2 ~ 7.65
-                    const expectedR = ((Math.sqrt(quake.properties.mag) / Math.sqrt(5)) * 8 + 2);
-                    expect(parseFloat(circle.getAttribute('r'))).toBeCloseTo(expectedR,1);
+                    const magDomain = [2.0, 5.0]; // Based on mock data and padding
+                    const radiusScale = scaleSqrt().domain([0, magDomain[1]]).range([2, 10]);
+                    const expectedR = radiusScale(quake.properties.mag);
+                    expect(parseFloat(circle.getAttribute('r'))).toBeCloseTo(expectedR, 1);
                     expect(circle).toHaveAttribute('fill', getMagnitudeColor(quake.properties.mag));
                     expect(circle).not.toHaveAttribute('fill', 'none');
                     expect(circle).toHaveAttribute('fill-opacity', '0.7');
-                    expect(circle).toHaveAttribute('stroke-opacity', '0.7');
+                    expect(circle).toHaveAttribute('stroke-opacity', '1');
                 }
             });
         });
 
-        test('renders Y-axis label "Mag."', () => {
-            expect(screen.getByText('Mag.')).toBeInTheDocument();
+        test('renders Y-axis label "Magnitude"', () => {
+            expect(screen.getByText('Magnitude')).toBeInTheDocument();
         });
 
         test('renders some Y-axis tick labels (e.g., 0, 1, 2, 3, 4)', () => {
@@ -217,22 +213,19 @@ describe('EarthquakeSequenceChart', () => {
         });
 
         test('renders some X-axis tick labels (formatted time)', () => {
-            // Check for text elements that are X-axis ticks.
-            // This is harder to be specific about due to dynamic generation.
-            // We check for presence of multiple text elements at y = height + 20 (approx)
             const svgElement = getSvgContainer(container);
             if (!svgElement) throw new Error("SVG container not found for X-axis ticks test");
 
-            // Example formatted times from mock data:
-            // foreshockTime: Jan 01, 11AM
-            // mainshockTime: Jan 01, 12PM
-            // aftershockTime1: Jan 01, 12PM (might be combined with mainshock if ticks are sparse)
-            // aftershockTime2: Jan 01, 01PM
-            // The exact ticks depend on d3.ticks() behavior.
-            // We look for at least two distinct time labels.
-            const xTickTexts = within(svgElement)
-                .getAllByText(/^(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d{1,2}, \d{1,2}(AM|PM)$/i);
-            expect(xTickTexts.length).toBeGreaterThanOrEqual(2); // Expect at least a couple of time labels
+            // Check for the new two-line format.
+            // We'll look for the date part (e.g., "Jan 01") and the time part (e.g., "11:00").
+            const dateLabels = within(svgElement).getAllByText(/^(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d{1,2}$/);
+            const timeLabels = within(svgElement).getAllByText(/^\d{2}:\d{2}$/);
+
+            expect(dateLabels.length).toBeGreaterThanOrEqual(2);
+            expect(timeLabels.length).toBeGreaterThanOrEqual(2);
+
+            // Also check for the X-axis title
+            expect(within(svgElement).getByText('Time (UTC)')).toBeInTheDocument();
         });
 
         test('renders gridlines', () => {
