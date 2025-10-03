@@ -187,36 +187,35 @@ function ClusterDetailModal({ cluster, onClose, formatDate, getMagnitudeColorSty
                             const originalClassName = `w-full text-left p-2.5 rounded-md border ${getMagnitudeColorStyle ? getMagnitudeColorStyle(quake.properties?.mag) : 'bg-slate-700 border-slate-600'} hover:border-slate-500 transition-colors cursor-pointer focus:outline-none focus:ring-2 focus:ring-indigo-400`;
 
                             return (
-                            // The eslint-disable-next-line previously here was removed as it was unused.
-                            <button
-                                key={quake.id}
-                                type="button" // Explicit type for button
-                                className={originalClassName}
-                                onClick={() => onIndividualQuakeSelect && onIndividualQuakeSelect(quake)}
-                                onKeyDown={(e) => handleQuakeKeyDown(e, quake)}
-                                // tabIndex="0" and role="button" are implicit for <button>
-                                title={quakeTitle}
-                            >
-                                <div className="flex justify-between items-start mb-0.5">
-                                    <p className="text-sm font-semibold">
-                                        M {quake.properties?.mag?.toFixed(1) || 'N/A'}
-                                    </p>
-                                    {/* Optionally, keep a more subtle indicator if a USGS link exists, or remove entirely */}
-                                    {/* For now, removing the explicit "USGS Detail ->" link from this spot */}
-                                </div>
-                                <p className="text-xs text-slate-200 truncate" title={quake.properties?.place}>
-                                    {quake.properties?.place || 'Unknown place'}
-                                </p>
-                                <div className="text-xxs text-slate-400 mt-1 flex justify-between">
-                                    <span>
-                                        {formatDate ? formatDate(quake.properties?.time) : new Date(quake.properties?.time).toLocaleString() || 'N/A'}
-                                    </span>
-                                    <span>
-                                        Depth: {quake.geometry?.coordinates?.[2]?.toFixed(1) || 'N/A'} km
-                                    </span>
-                                </div>
-                            </button>
-                        ); // Restored semicolon for return
+                                <button
+                                    key={quake.id}
+                                    type="button"
+                                    className={originalClassName}
+                                    onClick={() => onIndividualQuakeSelect && onIndividualQuakeSelect(quake)}
+                                    onKeyDown={(e) => handleQuakeKeyDown(e, quake)}
+                                    title={quakeTitle}
+                                >
+                                    {/* Line 1: Magnitude and Location */}
+                                    <div className="flex justify-between items-center mb-1">
+                                        <p className="text-base font-bold">
+                                            M {quake.properties?.mag?.toFixed(1) || 'N/A'}
+                                        </p>
+                                        <p className="text-sm text-right truncate ml-2" title={quake.properties?.place}>
+                                            {quake.properties?.place || 'Unknown place'}
+                                        </p>
+                                    </div>
+
+                                    {/* Line 2: Date and Depth */}
+                                    <div className="text-xs mt-1 flex justify-between opacity-80">
+                                        <span>
+                                            {formatDate ? formatDate(quake.properties?.time) : new Date(quake.properties?.time).toLocaleString() || 'N/A'}
+                                        </span>
+                                        <span>
+                                            Depth: {quake.geometry?.coordinates?.[2]?.toFixed(1) || 'N/A'} km
+                                        </span>
+                                    </div>
+                                </button>
+                            );
                     }) // Restored closing brace for map callback
                     ) : (
                         <p className="text-slate-400 text-sm text-center py-4">No individual earthquake data available for this cluster.</p>
