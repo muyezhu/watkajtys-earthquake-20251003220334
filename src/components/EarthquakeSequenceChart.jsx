@@ -2,7 +2,7 @@ import React, { useMemo, useEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import { scaleLinear, scaleTime, scaleSqrt } from 'd3-scale'; // Import scaleSqrt
 import { max as d3Max, min as d3Min, extent as d3Extent } from 'd3-array';
-import { timeFormat } from 'd3-time-format';
+import { utcFormat } from 'd3-time-format';
 import { getMagnitudeColor, formatDate, isValidNumber, isValuePresent, formatNumber } from '../utils/utils'; // Corrected path
 import EarthquakeSequenceChartSkeleton from './skeletons/EarthquakeSequenceChartSkeleton'; // Import skeleton
 
@@ -10,8 +10,9 @@ const axisLabelColor = "text-slate-400"; // From EarthquakeTimelineSVGChart
 const tickLabelColor = "text-slate-500"; // From EarthquakeTimelineSVGChart
 const gridLineColor = "stroke-slate-600"; // Similar to border color in EarthquakeTimelineSVGChart
 const mainshockStrokeWidth = 2;
-const mainshockRadius = 8;
-const eventRadius = 5;
+const mainshockOutlineColor = '#f8fafc';
+const mainshockRadiusBoost = 3;
+const aftershockFillOpacity = 0.75;
 
 const EarthquakeSequenceChart = React.memo(({ cluster, isLoading = false }) => {
   const svgRef = useRef(null);
@@ -72,7 +73,7 @@ const EarthquakeSequenceChart = React.memo(({ cluster, isLoading = false }) => {
   if (originalQuakes.length === 0 && width > 0 && !isLoading) {
     return (
       <div className="bg-slate-700 p-4 rounded-lg border border-slate-600 shadow-md flex flex-col justify-center items-center" style={{ height: `${chartHeight}px` }}>
-        <h3 className={`text-lg font-semibold text-indigo-400 mb-2`}>When quakes and aftershocks occurred</h3>
+        <h3 className={`text-lg font-semibold text-indigo-400 mb-2`}>When quakes and aftershocks occurred (UTC)</h3>
         <p className={`${tickLabelColor} p-4 text-center text-sm`}>No data available for chart.</p>
       </div>
     );
@@ -135,15 +136,70 @@ const EarthquakeSequenceChart = React.memo(({ cluster, isLoading = false }) => {
   [magDomain]);
 
   // Axes and Gridlines
+  const timeFormatter = useMemo(() => utcFormat("%b %d, %H:%M UTC"), []);
+
   const xAxisTicks = useMemo(() => {
-    if (width <= 0 || !xScale.ticks) return [];
-    const tickCount = Math.max(2, Math.floor(width / 110)); // Adjusted for "Jan 01, 11AM" format
-    return xScale.ticks(tickCount).map(value => ({
-      value,
-      offset: xScale(value),
-      label: timeFormat("%b %d, %I%p")(value).replace(", 0",", ") // Compact format e.g. "Jan 01, 11AM"
-    }));
-  }, [xScale, width]);
+    if (width <= 0) return [];
+
+    const domainStart = timeDomain[0]?.getTime?.();
+    const domainEnd = timeDomain[1]?.getTime?.();
+    if (!Number.isFinite(domainStart) || !Number.isFinite(domainEnd)) return [];
+
+    const totalMs = domainEnd - domainStart;
+    if (!Number.isFinite(totalMs) || totalMs < 0) return [];
+
+    if (totalMs === 0) {
+      const singleValue = new Date(domainStart);
+      return [{ value: singleValue, offset: xScale(singleValue), label: timeFormatter(singleValue) }];
+    }
+
+    const maxVisibleTicks = Math.max(6, Math.floor(width / 110));
+    const candidateIntervals = [
+      60 * 60 * 1000,       // 1 hour
+      3 * 60 * 60 * 1000,   // 3 hours
+      6 * 60 * 60 * 1000,   // 6 hours
+      12 * 60 * 60 * 1000,  // 12 hours
+      24 * 60 * 60 * 1000,  // 1 day
+      2 * 24 * 60 * 60 * 1000, // 2 days
+      7 * 24 * 60 * 60 * 1000, // 1 week
+    ];
+
+    let selectedInterval = candidateIntervals[candidateIntervals.length - 1];
+    for (const interval of candidateIntervals) {
+      if (totalMs / interval <= maxVisibleTicks) {
+        selectedInterval = interval;
+        break;
+      }
+    }
+
+    const alignedStart = Math.floor(domainStart / selectedInterval) * selectedInterval;
+    const alignedEnd = Math.ceil(domainEnd / selectedInterval) * selectedInterval;
+
+    const ticks = [];
+    for (let current = alignedStart; current <= alignedEnd; current += selectedInterval) {
+      if (current >= domainStart - selectedInterval && current <= domainEnd + selectedInterval) {
+        ticks.push(new Date(current));
+      }
+    }
+
+    if (ticks.length === 0) {
+      ticks.push(new Date(domainStart), new Date(domainEnd));
+    }
+
+    const seenIso = new Set();
+    return ticks
+      .map(value => ({
+        value,
+        offset: xScale(value),
+        label: timeFormatter(value),
+      }))
+      .filter(({ value }) => {
+        const iso = value.toISOString();
+        if (seenIso.has(iso)) return false;
+        seenIso.add(iso);
+        return true;
+      });
+  }, [timeDomain, width, xScale, timeFormatter]);
 
   const yAxisTicks = useMemo(() => {
       if (height <= 0 || !yScale.ticks) return [];
@@ -177,11 +233,20 @@ const EarthquakeSequenceChart = React.memo(({ cluster, isLoading = false }) => {
       })).filter(tick => tick.offset >= -1 && tick.offset <= height + 1);
   }, [yScale, height, magDomain]);
 
+  const legendMainshockColor = useMemo(() => (
+    processedMainshock ? getMagnitudeColor(processedMainshock.properties.mag) : '#fb923c'
+  ), [processedMainshock]);
+
+  const legendAftershockColor = useMemo(() => {
+    const exampleAftershock = originalQuakes.find(q => !processedMainshock || q.id !== processedMainshock.id);
+    return exampleAftershock ? getMagnitudeColor(exampleAftershock.properties.mag) : '#38bdf8';
+  }, [originalQuakes, processedMainshock]);
+
 
   return (
     <div className="bg-slate-700 p-4 rounded-lg border border-slate-600 shadow-md">
       <h3 className={`text-lg font-semibold mb-4 text-center text-indigo-400`}>
-        When quakes and aftershocks occurred
+        When quakes and aftershocks occurred (UTC)
       </h3>
       <svg ref={svgRef} width="100%" height={chartHeight} viewBox={`0 0 ${chartRenderWidth} ${chartHeight}`}>
         <g transform={`translate(${margin.left},${margin.top})`}>
@@ -231,7 +296,7 @@ const EarthquakeSequenceChart = React.memo(({ cluster, isLoading = false }) => {
             textAnchor="middle"
             className={`text-sm fill-current ${axisLabelColor}`}
           >
-            Mag.
+            Magnitude
           </text>
 
           {/* X-Axis */}
@@ -248,6 +313,14 @@ const EarthquakeSequenceChart = React.memo(({ cluster, isLoading = false }) => {
               {label}
             </text>
           ))}
+          <text
+            x={width / 2}
+            y={height + 45}
+            textAnchor="middle"
+            className={`text-sm fill-current ${axisLabelColor}`}
+          >
+            Time (UTC)
+          </text>
 
           {/* Data Points */}
           {originalQuakes.map(quake => {
@@ -262,7 +335,7 @@ const EarthquakeSequenceChart = React.memo(({ cluster, isLoading = false }) => {
 
             // Basic check if points are outside the main plot area before rendering
             const baseRadius = radiusScale(mag);
-            const circleRadius = isMain ? baseRadius + 2 : baseRadius; // Mainshock slightly larger
+            const circleRadius = isMain ? baseRadius + mainshockRadiusBoost : baseRadius;
 
             // Add a small buffer for radius for visibility at edges
             if (cx < -circleRadius || cx > width + circleRadius || cy < -circleRadius || cy > height + circleRadius) {
@@ -270,16 +343,16 @@ const EarthquakeSequenceChart = React.memo(({ cluster, isLoading = false }) => {
             }
 
             return (
-              <g key={id}>
+              <g key={id} data-testid={isMain ? 'mainshock-marker' : 'aftershock-marker'}>
                 <circle
                   cx={cx}
                   cy={cy}
                   r={circleRadius}
-                  fill={isMain ? 'none' : color}
-                  stroke={isMain ? color : 'none'}
+                  fill={color}
+                  stroke={isMain ? mainshockOutlineColor : 'none'}
                   strokeWidth={isMain ? mainshockStrokeWidth : 0}
-                  fillOpacity={isMain ? 1.0 : 0.7}
-                  strokeOpacity={isMain ? 1.0 : 0.7} // Mainshock stroke is its color, others usually no stroke
+                  fillOpacity={isMain ? 1.0 : aftershockFillOpacity}
+                  strokeOpacity={isMain ? 1.0 : 0}
                   className="transition-opacity duration-200 hover:opacity-100" // Hover to full opacity
                 >
                   <title>{`Mag ${formatNumber(mag,1)} ${place || 'Unknown location'} - ${formatDate(time)}`}</title>
@@ -291,7 +364,7 @@ const EarthquakeSequenceChart = React.memo(({ cluster, isLoading = false }) => {
                     alignmentBaseline="middle"
                     className={`text-xs fill-current ${tickLabelColor}`}
                   >
-                    Magnitude {formatNumber(mag,1)} earthquake
+                    M{formatNumber(mag,1)}
                   </text>
                 )}
               </g>
@@ -299,6 +372,22 @@ const EarthquakeSequenceChart = React.memo(({ cluster, isLoading = false }) => {
           })}
         </g>
       </svg>
+      {(processedMainshock || originalQuakes.length > 0) && (
+        <div className="mt-4 flex flex-wrap items-center justify-center gap-6 text-xs text-slate-300">
+          <div className="flex items-center gap-2">
+            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+              <circle cx="8" cy="8" r="6" fill={legendMainshockColor} stroke={mainshockOutlineColor} strokeWidth="2" />
+            </svg>
+            <span>Mainshock</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+              <circle cx="8" cy="8" r="5" fill={legendAftershockColor} fillOpacity={aftershockFillOpacity} />
+            </svg>
+            <span>Aftershock</span>
+          </div>
+        </div>
+      )}
     </div>
   );
 });

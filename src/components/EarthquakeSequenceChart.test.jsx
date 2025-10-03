@@ -108,7 +108,7 @@ describe('EarthquakeSequenceChart', () => {
 
     test('renders basic chart with title', () => {
         render(<EarthquakeSequenceChart cluster={mockClusterSingleQuake} />);
-        expect(screen.getByText('When quakes and aftershocks occurred')).toBeInTheDocument();
+        expect(screen.getByText('When quakes and aftershocks occurred (UTC)')).toBeInTheDocument();
     });
 
     test('renders "No data available" message when originalQuakes is empty', () => {
@@ -136,7 +136,7 @@ describe('EarthquakeSequenceChart', () => {
 
         test('renders mainshock with specific styling and label', () => {
             const mainshockData = mockClusterData.originalQuakes[1]; // eq2 is mainshock
-            const expectedLabel = `Magnitude ${formatNumber(mainshockData.properties.mag,1)} earthquake`;
+            const expectedLabel = `M${formatNumber(mainshockData.properties.mag,1)}`;
             expect(screen.getByText(expectedLabel)).toBeInTheDocument();
 
             // Find all circles, then identify mainshock by associated text or properties
@@ -152,14 +152,14 @@ describe('EarthquakeSequenceChart', () => {
 
             expect(mainshockCircle).toBeInTheDocument();
 
-            // Calculate expected radius for mainshock (mag 4.5 in domain [0,5], range [2,10], then +2)
+            // Calculate expected radius for mainshock (mag 4.5 in domain [0,5], range [2,10], then +3)
             // scale = (sqrt(4.5/5) * (10-2)) + 2 = (sqrt(0.9) * 8) + 2 ~ 9.589
-            // expectedR = 9.589 + 2 = 11.589
-            const expectedRadiusMainshock = ((Math.sqrt(4.5) / Math.sqrt(5)) * 8 + 2 + 2).toFixed(2); // Approx
+            // expectedR = 9.589 + 3 = 12.589
+            const expectedRadiusMainshock = ((Math.sqrt(4.5) / Math.sqrt(5)) * 8 + 2 + 3).toFixed(2); // Approx
             expect(parseFloat(mainshockCircle.getAttribute('r'))).toBeCloseTo(parseFloat(expectedRadiusMainshock), 1);
 
-            expect(mainshockCircle).toHaveAttribute('fill', 'none');
-            expect(mainshockCircle).toHaveAttribute('stroke', getMagnitudeColor(mainshockData.properties.mag));
+            expect(mainshockCircle).toHaveAttribute('fill', getMagnitudeColor(mainshockData.properties.mag));
+            expect(mainshockCircle).toHaveAttribute('stroke', '#f8fafc');
             expect(mainshockCircle).toHaveAttribute('stroke-width', '2');
             expect(mainshockCircle).toHaveAttribute('fill-opacity', '1');
             expect(mainshockCircle).toHaveAttribute('stroke-opacity', '1');
@@ -188,15 +188,15 @@ describe('EarthquakeSequenceChart', () => {
                     const expectedR = ((Math.sqrt(quake.properties.mag) / Math.sqrt(5)) * 8 + 2);
                     expect(parseFloat(circle.getAttribute('r'))).toBeCloseTo(expectedR,1);
                     expect(circle).toHaveAttribute('fill', getMagnitudeColor(quake.properties.mag));
-                    expect(circle).not.toHaveAttribute('fill', 'none');
-                    expect(circle).toHaveAttribute('fill-opacity', '0.7');
-                    expect(circle).toHaveAttribute('stroke-opacity', '0.7');
+                    expect(circle).toHaveAttribute('fill-opacity', '0.75');
+                    expect(circle).toHaveAttribute('stroke-opacity', '0');
                 }
             });
         });
 
-        test('renders Y-axis label "Mag."', () => {
-            expect(screen.getByText('Mag.')).toBeInTheDocument();
+        test('renders Y-axis and X-axis labels with timezone context', () => {
+            expect(screen.getByText('Magnitude')).toBeInTheDocument();
+            expect(screen.getByText('Time (UTC)')).toBeInTheDocument();
         });
 
         test('renders some Y-axis tick labels (e.g., 0, 1, 2, 3, 4)', () => {
@@ -231,7 +231,7 @@ describe('EarthquakeSequenceChart', () => {
             // The exact ticks depend on d3.ticks() behavior.
             // We look for at least two distinct time labels.
             const xTickTexts = within(svgElement)
-                .getAllByText(/^(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d{1,2}, \d{1,2}(AM|PM)$/i);
+                .getAllByText(/^(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d{1,2}, \d{2}:\d{2} UTC$/i);
             expect(xTickTexts.length).toBeGreaterThanOrEqual(2); // Expect at least a couple of time labels
         });
 
@@ -261,6 +261,11 @@ describe('EarthquakeSequenceChart', () => {
             expect(titleTexts).toContain(expectedMainshockTooltip);
             expect(titleTexts).toContain(expectedAftershockTooltip);
         });
+
+        test('renders legend entries for mainshock and aftershocks', () => {
+            expect(screen.getByText('Mainshock')).toBeInTheDocument();
+            expect(screen.getByText('Aftershock')).toBeInTheDocument();
+        });
     });
 
     test('renders skeleton when isLoading is true', () => {
@@ -284,6 +289,6 @@ describe('EarthquakeSequenceChart', () => {
         expect(titlePlaceholder).toBeInTheDocument();
 
         // Check for absence of actual chart title (which is not part of skeleton)
-        expect(screen.queryByText('When quakes and aftershocks occurred')).not.toBeInTheDocument();
+        expect(screen.queryByText('When quakes and aftershocks occurred (UTC)')).not.toBeInTheDocument();
     });
 });
