@@ -108,7 +108,7 @@ describe('EarthquakeSequenceChart', () => {
 
     test('renders basic chart with title', () => {
         render(<EarthquakeSequenceChart cluster={mockClusterSingleQuake} />);
-        expect(screen.getByText('When quakes and aftershocks occurred')).toBeInTheDocument();
+        expect(screen.getByText('Seismic Activity Timeline')).toBeInTheDocument();
     });
 
     test('renders "No data available" message when originalQuakes is empty', () => {
@@ -136,7 +136,7 @@ describe('EarthquakeSequenceChart', () => {
 
         test('renders mainshock with specific styling and label', () => {
             const mainshockData = mockClusterData.originalQuakes[1]; // eq2 is mainshock
-            const expectedLabel = `Magnitude ${formatNumber(mainshockData.properties.mag,1)} earthquake`;
+            const expectedLabel = `M${formatNumber(mainshockData.properties.mag,1)}`;
             expect(screen.getByText(expectedLabel)).toBeInTheDocument();
 
             // Find all circles, then identify mainshock by associated text or properties
@@ -158,10 +158,10 @@ describe('EarthquakeSequenceChart', () => {
             const expectedRadiusMainshock = ((Math.sqrt(4.5) / Math.sqrt(5)) * 8 + 2 + 2).toFixed(2); // Approx
             expect(parseFloat(mainshockCircle.getAttribute('r'))).toBeCloseTo(parseFloat(expectedRadiusMainshock), 1);
 
-            expect(mainshockCircle).toHaveAttribute('fill', 'none');
+            expect(mainshockCircle).toHaveAttribute('fill', getMagnitudeColor(mainshockData.properties.mag));
             expect(mainshockCircle).toHaveAttribute('stroke', getMagnitudeColor(mainshockData.properties.mag));
-            expect(mainshockCircle).toHaveAttribute('stroke-width', '2');
-            expect(mainshockCircle).toHaveAttribute('fill-opacity', '1');
+            expect(mainshockCircle).toHaveAttribute('stroke-width', '3');
+            expect(mainshockCircle).toHaveAttribute('fill-opacity', '0.8');
             expect(mainshockCircle).toHaveAttribute('stroke-opacity', '1');
         });
 
@@ -175,7 +175,7 @@ describe('EarthquakeSequenceChart', () => {
 
             otherQuakes.forEach(quake => {
                 // Find the circle corresponding to this quake. This relies on tooltips being unique enough.
-                const titleContent = `Mag ${formatNumber(quake.properties.mag,1)} ${quake.properties.place} - ${formatDate(quake.properties.time)}`;
+                const titleContent = `Aftershock: Mag ${formatNumber(quake.properties.mag,1)} ${quake.properties.place} - ${formatDate(quake.properties.time)}`;
                 const circle = allCircles.find(c => {
                     const titleElem = c.querySelector('title');
                     return titleElem && titleElem.textContent === titleContent;
@@ -189,14 +189,16 @@ describe('EarthquakeSequenceChart', () => {
                     expect(parseFloat(circle.getAttribute('r'))).toBeCloseTo(expectedR,1);
                     expect(circle).toHaveAttribute('fill', getMagnitudeColor(quake.properties.mag));
                     expect(circle).not.toHaveAttribute('fill', 'none');
-                    expect(circle).toHaveAttribute('fill-opacity', '0.7');
-                    expect(circle).toHaveAttribute('stroke-opacity', '0.7');
+                    expect(circle).toHaveAttribute('fill-opacity', '0.6');
+                    expect(circle).toHaveAttribute('stroke', '#94a3b8');
+                    expect(circle).toHaveAttribute('stroke-width', '1');
+                    expect(circle).toHaveAttribute('stroke-opacity', '1');
                 }
             });
         });
 
-        test('renders Y-axis label "Mag."', () => {
-            expect(screen.getByText('Mag.')).toBeInTheDocument();
+        test('renders Y-axis label "Magnitude"', () => {
+            expect(screen.getByText('Magnitude')).toBeInTheDocument();
         });
 
         test('renders some Y-axis tick labels (e.g., 0, 1, 2, 3, 4)', () => {
@@ -247,10 +249,10 @@ describe('EarthquakeSequenceChart', () => {
 
         test('renders tooltips for data points', () => {
             const mainshockData = mockClusterData.originalQuakes[1]; // Corrected path
-            const expectedMainshockTooltip = `Mag ${formatNumber(mainshockData.properties.mag,1)} ${mainshockData.properties.place} - ${formatDate(mainshockData.properties.time)}`;
+            const expectedMainshockTooltip = `Mainshock: Mag ${formatNumber(mainshockData.properties.mag,1)} ${mainshockData.properties.place} - ${formatDate(mainshockData.properties.time)}`;
 
             const aftershockData = mockClusterData.originalQuakes[2]; // Corrected path
-            const expectedAftershockTooltip = `Mag ${formatNumber(aftershockData.properties.mag,1)} ${aftershockData.properties.place} - ${formatDate(aftershockData.properties.time)}`;
+            const expectedAftershockTooltip = `Aftershock: Mag ${formatNumber(aftershockData.properties.mag,1)} ${aftershockData.properties.place} - ${formatDate(aftershockData.properties.time)}`;
 
             const svgElement = getSvgContainer(container);
             if (!svgElement) throw new Error("SVG container not found for tooltips test");
@@ -260,6 +262,16 @@ describe('EarthquakeSequenceChart', () => {
 
             expect(titleTexts).toContain(expectedMainshockTooltip);
             expect(titleTexts).toContain(expectedAftershockTooltip);
+        });
+
+        test('renders legend', () => {
+            // Check for legend items
+            expect(screen.getByText('Mainshock')).toBeInTheDocument();
+            expect(screen.getByText('Aftershock')).toBeInTheDocument();
+        });
+
+        test('renders Time (UTC) label', () => {
+            expect(screen.getByText('Time (UTC)')).toBeInTheDocument();
         });
     });
 
@@ -284,6 +296,6 @@ describe('EarthquakeSequenceChart', () => {
         expect(titlePlaceholder).toBeInTheDocument();
 
         // Check for absence of actual chart title (which is not part of skeleton)
-        expect(screen.queryByText('When quakes and aftershocks occurred')).not.toBeInTheDocument();
+        expect(screen.queryByText('Seismic Activity Timeline')).not.toBeInTheDocument();
     });
 });
