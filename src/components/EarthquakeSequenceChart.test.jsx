@@ -222,28 +222,30 @@ describe('EarthquakeSequenceChart', () => {
             // For mockClusterData, magDomain is [2,5]. plotHeight is 230 (350 - 40 - 80).
             // yScale is scaleLinear().domain([2, 5]).range([230, 0])
             // Expected ticks and their Y positions:
-            // '2': 230
-            // '2.5': 230 - ((2.5-2)/(5-2) * 230) = 230 - (0.5/3 * 230) = 191.67
-            // '3':   230 - ((3-2)/(5-2) * 230) = 230 - (1/3 * 230) = 153.33
-            // '3.5': 230 - ((3.5-2)/(5-2) * 230) = 230 - (1.5/3 * 230) = 115
-            // '4':   230 - ((4-2)/(5-2) * 230) = 230 - (2/3 * 230) = 76.67
-            // '4.5': 230 - ((4.5-2)/(5-2) * 230) = 230 - (2.5/3 * 230) = 38.33
+            // '2': 220
+            // '2.5': 220 - ((2.5-2)/(5-2) * 220) = 220 - (0.5/3 * 220) = 183.33
+            // '3':   220 - ((3-2)/(5-2) * 220) = 220 - (1/3 * 220) = 146.67
+            // '3.5': 220 - ((3.5-2)/(5-2) * 220) = 220 - (1.5/3 * 220) = 110
+            // '4':   220 - ((4-2)/(5-2) * 220) = 220 - (2/3 * 220) = 73.33
+            // '4.5': 220 - ((4.5-2)/(5-2) * 220) = 220 - (2.5/3 * 220) = 36.67
             // '5':   0
             const svgElement = getSvgContainer(container);
             if (!svgElement) throw new Error("SVG container not found for Y-axis ticks test");
 
             const expectedTicksWithY = {
-                '2': 230,
-                '2.5': 191.67,
-                '3': 153.33,
-                '3.5': 115,
-                '4': 76.67,
-                '4.5': 38.33,
+                '2': 220,
+                '2.5': 183.33,
+                '3': 146.67,
+                '3.5': 110,
+                '4': 73.33,
+                '4.5': 36.67,
                 '5': 0,
             };
 
             Object.entries(expectedTicksWithY).forEach(([text, expectedY]) => {
-                const tickElement = within(svgElement).queryByText(String(text));
+                // Query for Y-axis ticks specifically by looking for text elements with text-anchor="end"
+                const allTexts = within(svgElement).queryAllByText(String(text));
+                const tickElement = allTexts.find(el => el.getAttribute('text-anchor') === 'end');
                 // D3 might not render all ticks, especially if space is limited or they are at the very edges.
                 // So, only check the 'y' attribute if the tickElement is found.
                 if (tickElement) {
@@ -256,7 +258,7 @@ describe('EarthquakeSequenceChart', () => {
             const minTick = within(svgElement).queryByText('2');
             const maxTick = within(svgElement).queryByText('5');
             expect(minTick).toBeInTheDocument();
-            expect(parseFloat(minTick.getAttribute('y'))).toBeCloseTo(230, 1);
+            expect(parseFloat(minTick.getAttribute('y'))).toBeCloseTo(220, 1);
             expect(maxTick).toBeInTheDocument();
             expect(parseFloat(maxTick.getAttribute('y'))).toBeCloseTo(0, 1);
         });
@@ -264,15 +266,15 @@ describe('EarthquakeSequenceChart', () => {
         test('renders X-axis label "Time (UTC)" correctly positioned', () => {
             const titleElement = screen.getByText('Time (UTC)');
             expect(titleElement).toBeInTheDocument();
-            // margin.bottom = 80; plotHeight = 350 - 40 - 80 = 230.
-            // X-axis title y is plotHeight + 65 for two-tiered X-axis. Expected y = 230 + 65 = 295.
-            expect(titleElement.getAttribute('y')).toBe(String(230 + 65));
+            // margin.bottom = 90; plotHeight = 350 - 40 - 90 = 220.
+            // X-axis title y is plotHeight + 65 for two-tiered X-axis. Expected y = 220 + 65 = 285.
+            expect(titleElement.getAttribute('y')).toBe(String(220 + 65));
         });
 
         describe('Two-Tiered X-Axis Labels', () => { // Name reverted to reflect two tiers
             const chartHeight = 350;
-            const newMargin = { top: 40, right: 20, bottom: 80, left: 20 }; // Correct margin
-            const plotHeight = chartHeight - newMargin.top - newMargin.bottom; // 230
+            const newMargin = { top: 40, right: 20, bottom: 90, left: 20 }; // Updated margin for two-tiered axis
+            const plotHeight = chartHeight - newMargin.top - newMargin.bottom; // 220
 
             test('renders time labels (upper tier) correctly positioned', () => { // Title updated
                 const { container: currentContainer } = render(<EarthquakeSequenceChart cluster={mockClusterData} />);
@@ -286,7 +288,7 @@ describe('EarthquakeSequenceChart', () => {
                 // Check for a known label based on mock data and typical D3 behavior for short spans
                 expect(timeLabels.some(l => l.textContent === "12PM")).toBe(true);
                 timeLabels.forEach(label => {
-                    expect(label.getAttribute('y')).toBe(String(plotHeight + 20)); // 230 + 20 = 250
+                    expect(label.getAttribute('y')).toBe(String(plotHeight + 20)); // 220 + 20 = 240
                     expect(label.getAttribute('text-anchor')).toBe('middle');
                 });
             });
@@ -300,7 +302,7 @@ describe('EarthquakeSequenceChart', () => {
                 const dateLabels = within(svgElement).getAllByText(/^Jan\s01$/i); // Regex for "Jan 01"
                 expect(dateLabels.length).toBeGreaterThanOrEqual(1); // Should find at least one "Jan 01"
                 dateLabels.forEach(label => {
-                    expect(label.getAttribute('y')).toBe(String(plotHeight + 40)); // 230 + 40 = 270
+                    expect(label.getAttribute('y')).toBe(String(plotHeight + 45)); // 220 + 45 = 265
                     expect(label.getAttribute('text-anchor')).toBe('middle');
                 });
             });
@@ -315,11 +317,11 @@ describe('EarthquakeSequenceChart', () => {
                 const dateLabelsJan02 = within(svgElement).getByText(/^Jan\s02$/i);
 
                 expect(dateLabelsJan01).toBeInTheDocument();
-                expect(dateLabelsJan01.getAttribute('y')).toBe(String(plotHeight + 40)); // 230 + 40 = 270
+                expect(dateLabelsJan01.getAttribute('y')).toBe(String(plotHeight + 45)); // 220 + 45 = 265
                 expect(dateLabelsJan01.getAttribute('text-anchor')).toBe('middle');
 
                 expect(dateLabelsJan02).toBeInTheDocument();
-                expect(dateLabelsJan02.getAttribute('y')).toBe(String(plotHeight + 40)); // 230 + 40 = 270
+                expect(dateLabelsJan02.getAttribute('y')).toBe(String(plotHeight + 45)); // 220 + 45 = 265
                 expect(dateLabelsJan02.getAttribute('text-anchor')).toBe('middle');
             });
         });

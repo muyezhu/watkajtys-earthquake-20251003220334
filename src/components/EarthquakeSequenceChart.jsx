@@ -30,7 +30,7 @@ const EarthquakeSequenceChart = React.memo(({ cluster, isLoading = false }) => {
   }, []);
 
   const chartHeight = 350;
-  const margin = { top: 40, right: 20, bottom: 80, left: 20 }; // Adjusted margin.bottom to 80
+  const margin = { top: 40, right: 20, bottom: 90, left: 20 }; // Increased bottom margin for two-tiered axis
 
   const width = chartRenderWidth - margin.left - margin.right;
   const height = chartHeight - margin.top - margin.bottom;
@@ -136,43 +136,51 @@ const EarthquakeSequenceChart = React.memo(({ cluster, isLoading = false }) => {
     }
 
     const potentialTicks = tempScale.ticks(tickInterval);
-    const timeTickFormat = timeFormat("%b %d, %-I%p");
+    // Custom time format that shows cleaner labels
+    const formatTime = (date) => {
+      const hours = date.getHours();
+      if (hours === 0) return "12AM";
+      if (hours === 12) return "12PM";
+      return timeFormat("%-I%p")(date);
+    };
 
     return potentialTicks.map(value => ({
         value,
         offset: xScale(value),
-        label: timeTickFormat(value)
+        label: formatTime(value)
     })).filter(tick => tick.offset >= -5 && tick.offset <= width + 5);
   }, [xScale, width, timeDomain]);
 
-  // const dateAxisTicks = useMemo(() => { // Unused variable
-  //   if (width <= 0 || !timeDomain || !timeDomain[0] || !timeDomain[1] || !xScale) return [];
-  //   const dates = [];
-  //   const [domainStart, domainEnd] = timeDomain;
-  //   let current = new Date(domainStart);
-  //   current.setHours(0, 0, 0, 0);
+  const dateAxisTicks = useMemo(() => {
+    if (width <= 0 || !timeDomain || !timeDomain[0] || !timeDomain[1] || !xScale) return [];
+    const dates = [];
+    const [domainStart, domainEnd] = timeDomain;
+    let current = new Date(domainStart);
+    current.setHours(0, 0, 0, 0);
 
-  //   while (current <= domainEnd) {
-  //       const dayStartOffset = xScale(current);
-  //       const nextDay = new Date(current);
-  //       nextDay.setDate(current.getDate() + 1);
-  //       const endOfDayInDomain = nextDay > domainEnd ? domainEnd : nextDay;
-  //       const dayEndOffset = xScale(endOfDayInDomain);
-  //       const visibleStart = Math.max(0, dayStartOffset);
-  //       const visibleEnd = Math.min(width, dayEndOffset);
+    while (current <= domainEnd) {
+        const dayStartOffset = xScale(current);
+        const nextDay = new Date(current);
+        nextDay.setDate(current.getDate() + 1);
+        const endOfDayInDomain = nextDay > domainEnd ? domainEnd : nextDay;
+        const dayEndOffset = xScale(endOfDayInDomain);
+        const visibleStart = Math.max(0, dayStartOffset);
+        const visibleEnd = Math.min(width, dayEndOffset);
 
-  //       if (visibleEnd > visibleStart && (visibleEnd - visibleStart > 1)) {
-  //           dates.push({
-  //               label: timeFormat("%b %d")(current),
-  //               x: visibleStart + (visibleEnd - visibleStart) / 2,
-  //               dayStartDate: new Date(current)
-  //           });
-  //       }
-  //       if (current.getTime() === nextDay.getTime() || nextDay > new Date(domainEnd.getTime() + 24*60*60*1000)) break;
-  //       current = nextDay;
-  //   }
-  //   return dates;
-  // }, [timeDomain, xScale, width]);
+        if (visibleEnd > visibleStart && (visibleEnd - visibleStart > 1)) {
+            dates.push({
+                label: timeFormat("%b %d")(current), // Abbreviated month name (e.g., "Jun 12")
+                x: visibleStart + (visibleEnd - visibleStart) / 2,
+                dayStartDate: new Date(current),
+                startX: visibleStart,
+                endX: visibleEnd
+            });
+        }
+        if (current.getTime() === nextDay.getTime() || nextDay > new Date(domainEnd.getTime() + 24*60*60*1000)) break;
+        current = nextDay;
+    }
+    return dates;
+  }, [timeDomain, xScale, width]);
 
   const yAxisTicks = useMemo(() => {
       if (height <= 0 || !yScale.ticks) return [];
@@ -280,13 +288,13 @@ const EarthquakeSequenceChart = React.memo(({ cluster, isLoading = false }) => {
           {/* X-Axis */}
           <line x1={0} y1={height} x2={width} y2={height} className={gridLineColor} />
 
-          {/* Time Tier Labels (Upper Tier with new format) */}
+          {/* Time Tier Labels (Upper Tier) */}
           {timeAxisTicks.map(({ value, offset, label }) =>
             (offset >= 0 && offset <= width) && (
             <text
               key={`time-label-${value.toISOString()}`}
               x={offset}
-              y={height + 20} // This might need adjustment if labels are too long
+              y={height + 20}
               textAnchor="middle"
               className={`text-xs fill-current ${tickLabelColor}`}
             >
@@ -294,27 +302,33 @@ const EarthquakeSequenceChart = React.memo(({ cluster, isLoading = false }) => {
             </text>
           ))}
 
-          {/* Date Tier Labels (Lower Tier) - Potentially remove or adjust */}
-          {/* With the new timeFormat in timeAxisTicks, this separate date tier might be redundant. */}
-          {/* For now, let's comment it out to see the effect of the changes above. */}
-          {/* {dateAxisTicks.map(({ label: dateLabel, x, dayStartDate }) => (
-            <text
-              key={`date-label-${dayStartDate.toISOString()}`}
-              x={x}
-              y={height + 40}
-              textAnchor="middle"
-              className={`text-xs fill-current ${tickLabelColor}`}
-            >
-              {dateLabel}
-            </text>
-          ))} */}
+          {/* Date Tier Labels (Lower Tier) with brackets */}
+          {dateAxisTicks.map(({ label: dateLabel, x, dayStartDate, startX, endX }) => (
+            <g key={`date-group-${dayStartDate.toISOString()}`}>
+              {/* Date label */}
+              <text
+                x={x}
+                y={height + 45}
+                textAnchor="middle"
+                className={`text-xs fill-current ${tickLabelColor} font-medium`}
+              >
+                {dateLabel}
+              </text>
+              {/* Brackets around date sections */}
+              <path
+                d={`M ${startX} ${height + 30} L ${startX} ${height + 35} L ${endX} ${height + 35} L ${endX} ${height + 30}`}
+                className={`${gridLineColor} stroke-opacity-50`}
+                strokeWidth={1}
+                fill="none"
+              />
+            </g>
+          ))}
+
 
           {/* X-Axis Label */}
           <text
             x={width / 2}
-            // Adjusted y position since dateAxisTicks is commented out.
-            // If dateAxisTicks is kept, this y value might need to be height + 65.
-            y={height + 45} // Tentative new position
+            y={height + 65}
             textAnchor="middle"
             className={`text-sm fill-current ${axisLabelColor}`}
           >
