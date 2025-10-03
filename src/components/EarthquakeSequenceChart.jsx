@@ -14,6 +14,7 @@ const gridLineColor = "stroke-slate-600"; // Similar to border color in Earthqua
 const mainshockStrokeWidth = 2;
 // const mainshockRadius = 8; // Unused
 // const eventRadius = 5; // Unused
+const MINIMUM_LINE_MAGNITUDE = 1.5;
 
 const EarthquakeSequenceChart = React.memo(({ cluster, isLoading = false }) => {
   const svgRef = useRef(null);
@@ -207,8 +208,17 @@ const EarthquakeSequenceChart = React.memo(({ cluster, isLoading = false }) => {
         // otherwise, just return { linePath: null }
         return { linePath: null };
     }
+
+    const quakesForLine = originalQuakes.filter(quake =>
+        isValidNumber(quake?.properties?.mag) && quake.properties.mag >= MINIMUM_LINE_MAGNITUDE
+    );
+
+    if (quakesForLine.length < 2) {
+        return { linePath: null };
+    }
+
     // Sort quakes by time specifically for the line generator
-    const sortedForLine = [...originalQuakes].sort((a, b) =>
+    const sortedForLine = [...quakesForLine].sort((a, b) =>
         new Date(a.properties.time) - new Date(b.properties.time)
     );
     const lineGenerator = d3Line()
