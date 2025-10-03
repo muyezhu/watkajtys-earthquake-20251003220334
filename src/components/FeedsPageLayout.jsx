@@ -123,6 +123,9 @@ const FeedsPageLayout = ({
                 description={seoInfo.description}
                 keywords={seoInfo.keywords}
                 imageUrl="/vite.svg"
+                pageUrl={seoInfo.pageUrl}
+                canonicalUrl={seoInfo.canonicalUrl}
+                locale={seoInfo.locale || 'en_US'}
                 type="website"
             />
             <div className="p-3 md:p-4 min-h-0 flex-1 space-y-3 text-slate-200 lg:hidden overflow-y-auto">

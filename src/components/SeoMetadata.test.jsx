@@ -14,7 +14,13 @@ describe('SeoMetadata Component', () => {
   beforeEach(() => {
     // Mock window.location.href
     delete window.location;
-    window.location = { ...originalLocation, href: 'https://example.com/test-page' };
+    window.location = {
+      ...originalLocation,
+      href: 'https://example.com/test-page',
+      pathname: '/test-page',
+      search: '',
+      hash: '',
+    };
   });
 
   afterEach(() => {
@@ -55,12 +61,20 @@ describe('SeoMetadata Component', () => {
       const websiteData = JSON.parse(websiteScript.textContent);
       expect(websiteData['@type']).toBe('WebSite');
       expect(websiteData.name).toBe('Global Seismic Activity Monitor');
-      expect(websiteData.url).toBe(window.location.href);
+      expect(websiteData.url).toBe('https://earthquakeslive.com/test-page');
       expect(websiteData.description).toBe(defaultProps.description);
 
       const eventScript = getEventJsonLdScript();
       expect(eventScript).toBeNull();
     });
+  });
+
+  test('defaults canonical link to the production domain when not provided', () => {
+    render(<SeoMetadata {...defaultProps} />);
+
+    const canonicalLink = document.head.querySelector('link[rel="canonical"]');
+    expect(canonicalLink).not.toBeNull();
+    expect(canonicalLink.getAttribute('href')).toBe('https://earthquakeslive.com/test-page');
   });
 
   describe('Event JSON-LD Handling', () => {

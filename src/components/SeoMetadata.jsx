@@ -20,8 +20,28 @@ import PropTypes from 'prop-types'; // Optional: for prop type validation
  * @param {object} [props.eventJsonLd] - Optional JSON-LD object for event structured data.
  * @returns {null} This component does not render any DOM elements.
  */
+const SITE_ORIGIN = 'https://earthquakeslive.com';
+
+const resolveDefaultPageUrl = () => {
+  if (typeof window === 'undefined' || !window.location) {
+    return SITE_ORIGIN;
+  }
+
+  const { pathname = '/', search = '', hash = '' } = window.location;
+  try {
+    const combinedPath = `${pathname || '/'}${search || ''}${hash || ''}`;
+    return new URL(combinedPath || '/', SITE_ORIGIN).toString();
+  } catch (error) {
+    console.warn('SeoMetadata: unable to resolve default page URL. Falling back to site origin.', error);
+    return SITE_ORIGIN;
+  }
+};
+
 const SeoMetadata = ({ title, description, imageUrl, pageUrl, type = 'website', locale = 'en_US', canonicalUrl, publishedTime, modifiedTime, keywords, eventJsonLd }) => {
   useEffect(() => {
+    const resolvedPageUrl = pageUrl || resolveDefaultPageUrl();
+    const resolvedCanonicalUrl = canonicalUrl || resolvedPageUrl;
+
     document.title = title;
 
     const setMetaTag = (attrName, attrValue, content) => {
@@ -55,7 +75,7 @@ const SeoMetadata = ({ title, description, imageUrl, pageUrl, type = 'website', 
     setMetaTag('property', 'og:title', title);
     setMetaTag('property', 'og:description', description);
     setMetaTag('property', 'og:type', type);
-    setMetaTag('property', 'og:url', pageUrl || window.location.href);
+    setMetaTag('property', 'og:url', resolvedPageUrl);
     setMetaTag('property', 'og:locale', locale);
 
     if (imageUrl) {
@@ -84,7 +104,7 @@ const SeoMetadata = ({ title, description, imageUrl, pageUrl, type = 'website', 
     setMetaTag('name', 'twitter:card', imageUrl ? 'summary_large_image' : 'summary');
     setMetaTag('name', 'twitter:title', title);
     setMetaTag('name', 'twitter:description', description);
-    setMetaTag('name', 'twitter:url', pageUrl || window.location.href);
+    setMetaTag('name', 'twitter:url', resolvedPageUrl);
     if (imageUrl) {
       setMetaTag('name', 'twitter:image', imageUrl);
     } else {
@@ -98,13 +118,13 @@ const SeoMetadata = ({ title, description, imageUrl, pageUrl, type = 'website', 
 
     // Manage Canonical URL
     let canonicalLink = document.head.querySelector('link[rel="canonical"]');
-    if (canonicalUrl) {
+    if (resolvedCanonicalUrl) {
       if (!canonicalLink) {
         canonicalLink = document.createElement('link');
         canonicalLink.setAttribute('rel', 'canonical');
         document.head.appendChild(canonicalLink);
       }
-      canonicalLink.setAttribute('href', canonicalUrl);
+      canonicalLink.setAttribute('href', resolvedCanonicalUrl);
     } else if (canonicalLink) {
       document.head.removeChild(canonicalLink);
     }
@@ -123,7 +143,7 @@ const SeoMetadata = ({ title, description, imageUrl, pageUrl, type = 'website', 
       '@context': 'https://schema.org',
       '@type': 'WebSite',
        name: 'Global Seismic Activity Monitor', // This can be a static name or dynamically set
-       url: pageUrl || (typeof window !== 'undefined' ? window.location.href : ''),
+       url: resolvedPageUrl,
        description: description,
        // potentialAction: { // Uncomment and adjust if search functionality is available
        //   '@type': 'SearchAction',
