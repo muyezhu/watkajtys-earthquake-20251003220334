@@ -14,6 +14,7 @@ const gridLineColor = "stroke-slate-600"; // Similar to border color in Earthqua
 const mainshockStrokeWidth = 2;
 // const mainshockRadius = 8; // Unused
 // const eventRadius = 5; // Unused
+const MINIMUM_LINE_MAGNITUDE = 1.5;
 
 const EarthquakeSequenceChart = React.memo(({ cluster, isLoading = false }) => {
   const svgRef = useRef(null);
@@ -207,11 +208,19 @@ const EarthquakeSequenceChart = React.memo(({ cluster, isLoading = false }) => {
         // otherwise, just return { linePath: null }
         return { linePath: null };
     }
+    // To draw a line, we need at least two quakes with sufficient magnitude.
+    const significantQuakesCount = originalQuakes.filter(q => q.properties.mag >= MINIMUM_LINE_MAGNITUDE).length;
+    if (significantQuakesCount < 2) {
+        return { linePath: null };
+    }
+
     // Sort quakes by time specifically for the line generator
     const sortedForLine = [...originalQuakes].sort((a, b) =>
         new Date(a.properties.time) - new Date(b.properties.time)
     );
     const lineGenerator = d3Line()
+        // This creates breaks in the line for quakes below the threshold
+        .defined(d => d.properties.mag >= MINIMUM_LINE_MAGNITUDE)
         .x(d => xScale(new Date(d.properties.time)))
         .y(d => yScale(d.properties.mag));
     // If sortedQuakes is needed by other parts of the component (it's not, currently), return it as well.
@@ -322,7 +331,7 @@ const EarthquakeSequenceChart = React.memo(({ cluster, isLoading = false }) => {
             Time (UTC)
           </text>
 
-          {/* Connecting Line for Quakes */}
+          {/* Connecting Line for Quakes (magnitude >= 1.5 only) */}
           {linePath && (
             <path
                 d={linePath}
