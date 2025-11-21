@@ -5,25 +5,6 @@ import '@testing-library/jest-dom';
 import EarthquakeSequenceChart from './EarthquakeSequenceChart';
 import { getMagnitudeColor, formatDate, formatNumber } from '../utils/utils'; // Corrected path
 
-// import { scaleSqrt } from 'd3-scale'; // Unused variable
-
-// Mock constants from the component for verification (not ideal, but useful for specific checks like radius)
-// const mainshockRadius = 8; // No longer fixed
-// const eventRadius = 5;   // No longer fixed
-
-// const mockClusterBase = { // Unused variable
-//     type: "Feature",
-//     properties: {
-//         cluster_id: "ci39695658_0",
-//         event_count: 3,
-//         max_mag: 4.5,
-//         min_mag: 2.0,
-//         avg_mag: 3.0,
-//         // other properties as needed by the component if any
-//     },
-//     geometry: { /* ... */ }
-// };
-
 const mockQuake = (id, time, mag, place = "Test Place") => ({
     id: id,
     properties: {
@@ -120,23 +101,23 @@ describe('EarthquakeSequenceChart', () => {
 
     // Removed tests for dynamic chart title as the title element itself has been removed.
     // The test below confirms the static title in the "No data" view.
+    describe('No data', () =>  {
+        test('renders "No data available" message with static title when originalQuakes is empty', () => {
+            render(<EarthquakeSequenceChart cluster={mockEmptyClusterData} />);
+            const noDataView = screen.getByText('No data available for chart.').closest('div');
+            expect(within(noDataView).getByRole('heading', { name: 'Earthquake Sequence (UTC)' })).toBeInTheDocument();
+        });
 
-    test('renders "No data available" message with static title when originalQuakes is empty', () => {
-        render(<EarthquakeSequenceChart cluster={mockEmptyClusterData} />);
-        const noDataView = screen.getByText('No data available for chart.').closest('div');
-        expect(within(noDataView).getByRole('heading', { name: 'Earthquake Sequence (UTC)' })).toBeInTheDocument();
-    });
+        test('renders "No data available" message when cluster is null', () => {
+            render(<EarthquakeSequenceChart cluster={null} />);
+            expect(screen.getByText('No data available for chart.')).toBeInTheDocument();
+        });
 
-    test('renders "No data available" message when cluster is null', () => {
-        render(<EarthquakeSequenceChart cluster={null} />);
-        expect(screen.getByText('No data available for chart.')).toBeInTheDocument();
-    });
-
-    test('renders "No data available" message when cluster.properties is missing or originalQuakes is not on cluster', () => {
-        render(<EarthquakeSequenceChart cluster={mockClusterWithoutOriginalQuakes} />);
-        expect(screen.getByText('No data available for chart.')).toBeInTheDocument();
-    });
-
+        test('renders "No data available" message when cluster.properties is missing or originalQuakes is not on cluster', () => {
+            render(<EarthquakeSequenceChart cluster={mockClusterWithoutOriginalQuakes} />);
+            expect(screen.getByText('No data available for chart.')).toBeInTheDocument();
+        });
+    })
 
     describe('With Data', () => {
         let container;
@@ -219,34 +200,35 @@ describe('EarthquakeSequenceChart', () => {
         test('renders some Y-axis tick labels (e.g., 0, 1, 2, 3, 4)', () => {
             // Check for presence of a few expected integer tick labels
             // The exact ticks depend on the magDomain, which is [0, Math.ceil(maxMag)]
-            // For mockClusterData, magDomain is [2,5]. plotHeight is 230 (350 - 40 - 80).
-            // yScale is scaleLinear().domain([2, 5]).range([230, 0])
+            // For mockClusterData, magDomain is [2,5]. plotHeight is 210 (350 - 40 - 100).
+            // yScale is scaleLinear().domain([2, 5]).range([210, 0])
             // Expected ticks and their Y positions:
-            // '2': 230
-            // '2.5': 230 - ((2.5-2)/(5-2) * 230) = 230 - (0.5/3 * 230) = 191.67
-            // '3':   230 - ((3-2)/(5-2) * 230) = 230 - (1/3 * 230) = 153.33
-            // '3.5': 230 - ((3.5-2)/(5-2) * 230) = 230 - (1.5/3 * 230) = 115
-            // '4':   230 - ((4-2)/(5-2) * 230) = 230 - (2/3 * 230) = 76.67
-            // '4.5': 230 - ((4.5-2)/(5-2) * 230) = 230 - (2.5/3 * 230) = 38.33
+            // '2': 210
+            // '2.5': 210 - ((2.5-2)/(5-2) * 210) = 210 - (0.5/3 * 210) = 175
+            // '3':   210 - ((3-2)/(5-2) * 210) = 210 - (1/3 * 210) = 140
+            // '3.5': 210 - ((3.5-2)/(5-2) * 210) = 210 - (1.5/3 * 210) = 105
+            // '4':   210 - ((4-2)/(5-2) * 210) = 210 - (2/3 * 210) = 70
+            // '4.5': 210 - ((4.5-2)/(5-2) * 210) = 210 - (2.5/3 * 210) = 35
             // '5':   0
             const svgElement = getSvgContainer(container);
             if (!svgElement) throw new Error("SVG container not found for Y-axis ticks test");
 
             const expectedTicksWithY = {
-                '2': 230,
-                '2.5': 191.67,
-                '3': 153.33,
-                '3.5': 115,
-                '4': 76.67,
-                '4.5': 38.33,
+                '2': 210,
+                '2.5': 175,
+                '3': 140,
+                '3.5': 105,
+                '4': 70,
+                '4.5': 35,
                 '5': 0,
             };
 
             Object.entries(expectedTicksWithY).forEach(([text, expectedY]) => {
-                const tickElement = within(svgElement).queryByText(String(text));
+                const matchingElements = within(svgElement).queryAllByText(String(text));
                 // D3 might not render all ticks, especially if space is limited or they are at the very edges.
-                // So, only check the 'y' attribute if the tickElement is found.
-                if (tickElement) {
+                // So, only check the 'y' attribute if at least one candidate element is found.
+                if (matchingElements.length > 0) {
+                    const tickElement = matchingElements.find(elem => elem.getAttribute('text-anchor') === 'end') || matchingElements[0];
                     expect(tickElement).toBeInTheDocument();
                     expect(parseFloat(tickElement.getAttribute('y'))).toBeCloseTo(expectedY, 1); // Check y position with tolerance
                 }
@@ -256,7 +238,7 @@ describe('EarthquakeSequenceChart', () => {
             const minTick = within(svgElement).queryByText('2');
             const maxTick = within(svgElement).queryByText('5');
             expect(minTick).toBeInTheDocument();
-            expect(parseFloat(minTick.getAttribute('y'))).toBeCloseTo(230, 1);
+            expect(parseFloat(minTick.getAttribute('y'))).toBeCloseTo(210, 1);
             expect(maxTick).toBeInTheDocument();
             expect(parseFloat(maxTick.getAttribute('y'))).toBeCloseTo(0, 1);
         });
@@ -264,15 +246,15 @@ describe('EarthquakeSequenceChart', () => {
         test('renders X-axis label "Time (UTC)" correctly positioned', () => {
             const titleElement = screen.getByText('Time (UTC)');
             expect(titleElement).toBeInTheDocument();
-            // margin.bottom = 80; plotHeight = 350 - 40 - 80 = 230.
-            // X-axis title y is plotHeight + 65 for two-tiered X-axis. Expected y = 230 + 65 = 295.
-            expect(titleElement.getAttribute('y')).toBe(String(230 + 65));
+            // margin.bottom = 100; plotHeight = 350 - 40 - 100 = 210.
+            // X-axis title y is plotHeight + 70 for the two-tiered X-axis. Expected y = 210 + 70 = 280.
+            expect(titleElement.getAttribute('y')).toBe(String(210 + 70));
         });
 
         describe('Two-Tiered X-Axis Labels', () => { // Name reverted to reflect two tiers
             const chartHeight = 350;
-            const newMargin = { top: 40, right: 20, bottom: 80, left: 20 }; // Correct margin
-            const plotHeight = chartHeight - newMargin.top - newMargin.bottom; // 230
+            const newMargin = { top: 40, right: 20, bottom: 100, left: 20 }; // Updated margin
+            const plotHeight = chartHeight - newMargin.top - newMargin.bottom; // 210
 
             test('renders time labels (upper tier) correctly positioned', () => { // Title updated
                 const { container: currentContainer } = render(<EarthquakeSequenceChart cluster={mockClusterData} />);
@@ -286,7 +268,7 @@ describe('EarthquakeSequenceChart', () => {
                 // Check for a known label based on mock data and typical D3 behavior for short spans
                 expect(timeLabels.some(l => l.textContent === "12PM")).toBe(true);
                 timeLabels.forEach(label => {
-                    expect(label.getAttribute('y')).toBe(String(plotHeight + 20)); // 230 + 20 = 250
+                    expect(label.getAttribute('y')).toBe(String(plotHeight + 20)); // 210 + 20 = 230
                     expect(label.getAttribute('text-anchor')).toBe('middle');
                 });
             });
@@ -296,11 +278,11 @@ describe('EarthquakeSequenceChart', () => {
                 const svgElement = getSvgContainer(currentContainer);
                 if (!svgElement) throw new Error("SVG container not found for date labels test");
 
-                // Expecting format %b %d (e.g., "Jan 01")
-                const dateLabels = within(svgElement).getAllByText(/^Jan\s01$/i); // Regex for "Jan 01"
-                expect(dateLabels.length).toBeGreaterThanOrEqual(1); // Should find at least one "Jan 01"
+                // Expecting format %b %-d (e.g., "Jan 1")
+                const dateLabels = within(svgElement).getAllByText(/^Jan\s1$/i); // Regex for "Jan 1"
+                expect(dateLabels.length).toBeGreaterThanOrEqual(1); // Should find at least one "Jan 1"
                 dateLabels.forEach(label => {
-                    expect(label.getAttribute('y')).toBe(String(plotHeight + 40)); // 230 + 40 = 270
+                    expect(label.getAttribute('y')).toBe(String(plotHeight + 45)); // 210 + 45 = 255
                     expect(label.getAttribute('text-anchor')).toBe('middle');
                 });
             });
@@ -310,16 +292,16 @@ describe('EarthquakeSequenceChart', () => {
                 const svgElement = getSvgContainer(longSpanContainer);
                 if (!svgElement) throw new Error("SVG container not found for multi-day date labels test");
 
-                // Expecting format %b %d
-                const dateLabelsJan01 = within(svgElement).getByText(/^Jan\s01$/i);
-                const dateLabelsJan02 = within(svgElement).getByText(/^Jan\s02$/i);
+                // Expecting format %b %-d
+                const dateLabelsJan01 = within(svgElement).getByText(/^Jan\s1$/i);
+                const dateLabelsJan02 = within(svgElement).getByText(/^Jan\s2$/i);
 
                 expect(dateLabelsJan01).toBeInTheDocument();
-                expect(dateLabelsJan01.getAttribute('y')).toBe(String(plotHeight + 40)); // 230 + 40 = 270
+                expect(dateLabelsJan01.getAttribute('y')).toBe(String(plotHeight + 45)); // 210 + 45 = 255
                 expect(dateLabelsJan01.getAttribute('text-anchor')).toBe('middle');
 
                 expect(dateLabelsJan02).toBeInTheDocument();
-                expect(dateLabelsJan02.getAttribute('y')).toBe(String(plotHeight + 40)); // 230 + 40 = 270
+                expect(dateLabelsJan02.getAttribute('y')).toBe(String(plotHeight + 45)); // 210 + 45 = 255
                 expect(dateLabelsJan02.getAttribute('text-anchor')).toBe('middle');
             });
         });
@@ -387,27 +369,29 @@ describe('EarthquakeSequenceChart', () => {
         });
     });
 
-    test('renders skeleton when isLoading is true', () => {
-        const { container } = render(<EarthquakeSequenceChart cluster={mockClusterData} isLoading={true} />);
+    describe('Skeleton', () => {
+        test('renders skeleton when isLoading is true', () => {
+            const { container } = render(<EarthquakeSequenceChart cluster={mockClusterData} isLoading={true} />);
 
-        // Check for the main skeleton container's "animate-pulse" wrapper around the SVG
-        const animatePulseDiv = container.querySelector('div.animate-pulse');
-        expect(animatePulseDiv).toBeInTheDocument();
+            // Check for the main skeleton container's "animate-pulse" wrapper around the SVG
+            const animatePulseDiv = container.querySelector('div.animate-pulse');
+            expect(animatePulseDiv).toBeInTheDocument();
 
-        // Check for a specific element within the skeleton, e.g., the placeholder for the plot area
-        // This was: <rect x="0" y="0" width={width} height={height} className={`fill-current ${placeholderElementColor} opacity-30`} />
-        // placeholderElementColor is bg-slate-600. In SVG, fill-current with bg-slate-600 on parent won't directly make rect bg-slate-600.
-        // The className on rect is `fill-current ${placeholderElementColor} opacity-30`.
-        // Let's query for the rect with opacity-30, assuming it's specific enough to the skeleton's plot area.
-        const skeletonPlotAreaRect = container.querySelector('svg g rect.opacity-30');
-        expect(skeletonPlotAreaRect).toBeInTheDocument();
+            // Check for a specific element within the skeleton, e.g., the placeholder for the plot area
+            // This was: <rect x="0" y="0" width={width} height={height} className={`fill-current ${placeholderElementColor} opacity-30`} />
+            // placeholderElementColor is bg-slate-600. In SVG, fill-current with bg-slate-600 on parent won't directly make rect bg-slate-600.
+            // The className on rect is `fill-current ${placeholderElementColor} opacity-30`.
+            // Let's query for the rect with opacity-30, assuming it's specific enough to the skeleton's plot area.
+            const skeletonPlotAreaRect = container.querySelector('svg g rect.opacity-30');
+            expect(skeletonPlotAreaRect).toBeInTheDocument();
 
-        // Check for the skeleton title placeholder
-        // It has classes: h-6 w-3/4 mb-4 bg-slate-600 rounded animate-pulse mx-auto
-        const titlePlaceholder = container.querySelector('.h-6.w-3\\/4.bg-slate-600.animate-pulse');
-        expect(titlePlaceholder).toBeInTheDocument();
+            // Check for the skeleton title placeholder
+            // It has classes: h-6 w-3/4 mb-4 bg-slate-600 rounded animate-pulse mx-auto
+            const titlePlaceholder = container.querySelector('.h-6.w-3\\/4.bg-slate-600.animate-pulse');
+            expect(titlePlaceholder).toBeInTheDocument();
 
-        // Check for absence of actual chart title (which is not part of skeleton)
-        expect(screen.queryByText('Earthquake Sequence (UTC)')).not.toBeInTheDocument();
-    });
+            // Check for absence of actual chart title (which is not part of skeleton)
+            expect(screen.queryByText('Earthquake Sequence (UTC)')).not.toBeInTheDocument();
+        });
+    })
 });
